@@ -1,0 +1,101 @@
+name: publish
+
+# Publishes jpederson/colorvert-api to Docker Hub when a v* tag is pushed.
+# Secrets required (repo → Settings → Secrets and variables → Actions):
+#   DOCKERHUB_USERNAME  your Docker Hub account name
+#   DOCKERHUB_TOKEN     a Docker Hub access token with read/write (NOT your password)
+#
+# A tag is the release gate: the image is built, smoke-tested, and only pushed if a
+# real conversion answers. Never publish from a branch push.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+env:
+  IMAGE: jpederson/colorvert-api
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      # Build amd64 first and load it locally so it can be exercised.
+      - name: Build (amd64, for the smoke test)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: ${{ env.IMAGE }}:smoke
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # The bug this catches: a transicc that cannot load liblcms2 answers nothing,
+      # and the API dies mid-request instead of returning Lab values.
+      - name: Smoke test
+        run: |
+          set -euo pipefail
+          docker run -d --name cv -p 3000:3000 ${{ env.IMAGE }}:smoke
+          ok=0
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/cmyk/0/100/100/0 -o /tmp/out.json; then ok=1; break; fi
+            sleep 1
+          done
+          docker logs cv || true
+          docker rm -f cv
+          [ "$ok" = 1 ] || { echo "::error::API never answered on :3000"; exit 1; }
+          cat /tmp/out.json
+          grep -q '"lab"' /tmp/out.json || { echo "::error::no lab block in the response"; exit 1; }
+          grep -q '"hex"' /tmp/out.json || { echo "::error::no hex block in the response"; exit 1; }
+          node -e 'const d=require("/tmp/out.json");if(!(d.lab.l>0))process.exit(1)' \
+            || { echo "::error::lab.l is not a number — transicc is probably broken"; exit 1; }
+
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,format=short,prefix=sha-
+
+      # arm64 is emulated (QEMU), so it is slow: Little-CMS compiles during the build.
+      # Drop ",linux/arm64" if the ~20 min runtime is not worth it.
+      - name: Build and push (multi-arch)
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          provenance: true
+          sbom: true
+
+      - name: Summary
+        run: |
+          {
+            echo "### Published ${{ env.IMAGE }}"
+            echo ''
+            echo '```'
+            echo "${{ steps.meta.outputs.tags }}"
+            echo '```'
+            echo ''
+            echo "Digest: ${{ steps.build.outputs.digest }}"
+          } >> "$GITHUB_STEP_SUMMARY"
