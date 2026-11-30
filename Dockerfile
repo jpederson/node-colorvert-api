@@ -4,7 +4,8 @@
 # Run:    docker run --rm -p 3000:3000 colorvert-api
 # Try:    curl -s localhost:3000/cmyk/0/100/100/0
 #
-# Published: jpederson/colorvert-api (GitHub Actions, on a v* tag push).
+# Published: jamespederson85/colorvert-api (GitHub Actions, on a v* tag push).
+# The Hub namespace comes from the DOCKERHUB_USERNAME secret, not this file.
 # Every external input is pinned: the base digest, the Little-CMS commit, and the
 # dependency tree via package-lock.json (npm ci). Bump the LCMS_REF arg on purpose,
 # rebuild, and re-run the smoke test before tagging a release.

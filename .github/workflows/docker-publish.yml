@@ -1,6 +1,6 @@
 name: publish
 
-# Publishes jpederson/colorvert-api to Docker Hub when a v* tag is pushed.
+# Publishes ${DOCKERHUB_USERNAME}/colorvert-api to Docker Hub when a v* tag is pushed.
 # Secrets required (repo → Settings → Secrets and variables → Actions):
 #   DOCKERHUB_USERNAME  your Docker Hub account name
 #   DOCKERHUB_TOKEN     a Docker Hub access token with read/write (NOT your password)
@@ -13,14 +13,15 @@ on:
     tags: ["v*"]
   workflow_dispatch:
 
-env:
-  IMAGE: jpederson/colorvert-api
-
 jobs:
   publish:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    env:
+      # Namespace comes from the authenticated account, so a Docker Hub username
+      # that differs from the GitHub one cannot produce a silent push denial.
+      IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/colorvert-api
     steps:
       - uses: actions/checkout@v4
 
