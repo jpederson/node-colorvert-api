@@ -23,6 +23,30 @@ npm install --production
 
 Once you've installed that dependency, you're ready to run `node server.js` from the same directory, or use a tool like [forever](https://github.com/nodejitsu/forever) to keep the server running in the background. It binds to port 3000 by default - you can change it at the bottom of server.js file.
 
+### Docker
+
+The `Dockerfile` in this repo builds everything (Little-CMS and the API) with no host setup:
+
+```bash
+docker build -t colorvert-api .
+docker run --rm -p 3000:3000 colorvert-api
+curl -s localhost:3000/cmyk/0/100/100/0
+```
+
+Or with compose, which builds and restarts the container for you:
+
+```bash
+docker compose up -d --build
+```
+
+The image runs as the unprivileged `node` user, carries a healthcheck, and pins its base
+image, the Little-CMS commit and the dependency tree — a rebuild will not silently drift.
+
+Publishing is automated: pushing a `v*` tag runs `.github/workflows/docker-publish.yml`,
+which builds, smoke-tests a real conversion, and only then pushes
+`jpederson/colorvert-api` (multi-arch) to Docker Hub. The workflow needs two repository
+secrets: `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`.
+
 *****
 
 ### API Usage
