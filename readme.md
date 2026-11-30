@@ -44,8 +44,9 @@ image, the Little-CMS commit and the dependency tree — a rebuild will not sile
 
 Publishing is automated: pushing a `v*` tag runs `.github/workflows/docker-publish.yml`,
 which builds, smoke-tests a real conversion, and only then pushes
-`jpederson/colorvert-api` (multi-arch) to Docker Hub. The workflow needs two repository
-secrets: `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`.
+`jamespederson85/colorvert-api` (multi-arch) to Docker Hub — the namespace comes from the
+`DOCKERHUB_USERNAME` secret, so it always matches the publishing account. The workflow needs
+two repository secrets: `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`.
 
 *****
 
