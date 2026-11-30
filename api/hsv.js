@@ -1,52 +1,30 @@
-
-
-// require all conversion functions
 var cvert = require( "colorvert" );
+var R = require( "./_respond" );
 
+// hsv endpoint handler
+module.exports = function( req, res ) {
 
-// cmyk endpoint handler
-module.exports = function( req, res ){
-		
-	// parse the URL for a format request
-	var url_parts = req.url.substring( 1 ).split( "/" );
-		format = url_parts[0],
-		h = parseFloat( url_parts[1] ),
-		s = parseFloat( url_parts[2] ),
-		v = parseFloat( url_parts[3] );
-	
+	var parts = req.url.substring( 1 ).split( "/" );
+	var hv = R.number( parts[ 1 ] ),
+		sv = R.number( parts[ 2 ] ),
+		vv = R.number( parts[ 3 ] );
 
-	// validate input.
-	if ( isNaN( h ) || isNaN( s ) || isNaN( v ) ) {
-
-		// log the error
-		console.log( "Invalid Input: hsv( "+h+", "+s+", "+v+" )" );
-
-		// send the response to the browser
-		res.send( "Invalid input" );
-		return;
-
+	if ( !hv.ok || !sv.ok || !vv.ok ) {
+		return R.fail( res, "hsv requires three numeric values h/s/v, e.g. /hsv/197/100/87" );
+	}
+	if ( !R.inRange( hv.value, 0, 360 ) || !R.inRange( sv.value, 0, 100 ) || !R.inRange( vv.value, 0, 100 ) ) {
+		return R.fail( res, "hsv requires h 0-360, s 0-100, v 0-100" );
 	}
 
-
-	// convert to Lab using transicc
-	cvert.hsv_to_all( h, s, v, function( err, response ){
+	cvert.hsv_to_all( parts[ 1 ], parts[ 2 ], parts[ 3 ], function( err, response ) {
 
 		if ( err ) {
-
-			// send error response
-			res.send( err );
-
-		} else {
-
-			// log the conversion
-			console.log( "Converted hsv( "+h+", "+s+", "+v+" )." );
-
-			// send the response to the browser
-			res.send( response );
-
+			return R.error( res, err );
 		}
+
+		console.log( "Converted hsv( " + parts[ 1 ] + ", " + parts[ 2 ] + ", " + parts[ 3 ] + " )." );
+		return R.ok( res, response );
 
 	});
 
 };
-

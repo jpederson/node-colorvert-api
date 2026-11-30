@@ -1,51 +1,30 @@
-
-
-// require all conversion functions
 var cvert = require( "colorvert" );
+var R = require( "./_respond" );
 
+// hsl endpoint handler
+module.exports = function( req, res ) {
 
-// cmyk endpoint handler
-module.exports = function( req, res ){
+	var parts = req.url.substring( 1 ).split( "/" );
+	var hv = R.number( parts[ 1 ] ),
+		sv = R.number( parts[ 2 ] ),
+		lv = R.number( parts[ 3 ] );
 
-	// parse the URL for a format request
-	var url_parts = req.url.substring( 1 ).split( "/" );
-		format = url_parts[0],
-		h = url_parts[1],
-		s = url_parts[2],
-		l = url_parts[3];
-	
-
-	// validate input
-	if ( isNaN( h ) || isNaN( s ) || isNaN( l ) ) {
-
-		// log the error
-		console.log( "Invalid Input: hsl( "+h+", "+s+", "+l+" )" );
-
-		// send the response to the browser
-		res.send( "Invalid input" );
-		return;
-
+	if ( !hv.ok || !sv.ok || !lv.ok ) {
+		return R.fail( res, "hsl requires three numeric values h/s/l, e.g. /hsl/196/100/43" );
+	}
+	if ( !R.inRange( hv.value, 0, 360 ) || !R.inRange( sv.value, 0, 100 ) || !R.inRange( lv.value, 0, 100 ) ) {
+		return R.fail( res, "hsl requires h 0-360, s 0-100, l 0-100" );
 	}
 
-	// convert to lab using transicc
-	cvert.hsl_to_all( h, s, l, function( err, response ){
+	cvert.hsl_to_all( parts[ 1 ], parts[ 2 ], parts[ 3 ], function( err, response ) {
 
 		if ( err ) {
-
-			// send the error response
-			res.send( err );
-
-		} else {
-
-			// log the conversion
-			console.log( "Converted hsl( "+h+", "+s+", "+l+" )." );
-
-			// send the response to the browser
-			res.send( JSON.stringify( response, null, 4 ) );
-
+			return R.error( res, err );
 		}
 
-	});
+		console.log( "Converted hsl( " + parts[ 1 ] + ", " + parts[ 2 ] + ", " + parts[ 3 ] + " )." );
+		return R.ok( res, response );
 
+	});
 
 };

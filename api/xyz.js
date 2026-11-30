@@ -1,52 +1,31 @@
-
-
-// require all conversion functions
 var cvert = require( "colorvert" );
+var R = require( "./_respond" );
 
+// xyz endpoint handler
+module.exports = function( req, res ) {
 
-// cmyk endpoint handler
-module.exports = function( req, res ){
+	var parts = req.url.substring( 1 ).split( "/" );
+	var xv = R.number( parts[ 1 ] ),
+		yv = R.number( parts[ 2 ] ),
+		zv = R.number( parts[ 3 ] );
 
-	// parse the URL for a format request
-	var url_parts = req.url.substring( 1 ).split( "/" );
-		format = url_parts[0],
-		x = url_parts[1],
-		y = url_parts[2],
-		z = url_parts[3];
-	
-
-	// validate input
-	if ( isNaN( x ) || isNaN( y ) || isNaN( z ) ) {
-
-		// log the error
-		console.log( "Invalid Input: xyz( "+x+", "+y+", "+z+" )" );
-
-		// send the response to the browser
-		res.send( "Invalid input" );
-		return;
-
+	if ( !xv.ok || !yv.ok || !zv.ok ) {
+		return R.fail( res, "xyz requires three numeric values x/y/z, e.g. /xyz/52/71/197" );
 	}
-		
+	// XYZ here uses the module's 0-100-ish scale; allow generous headroom.
+	if ( !R.inRange( xv.value, 0, 1000 ) || !R.inRange( yv.value, 0, 1000 ) || !R.inRange( zv.value, 0, 1000 ) ) {
+		return R.fail( res, "xyz values must each be between 0 and 1000" );
+	}
 
-	// convert to lab using transicc
-	cvert.xyz_to_all( x, y, z, function( err, response ){
+	cvert.xyz_to_all( parts[ 1 ], parts[ 2 ], parts[ 3 ], function( err, response ) {
 
 		if ( err ) {
-
-			// send error response
-			res.send( err );
-
-		} else {
-
-			// log the conversion
-			console.log( "Converted xyz( "+x+", "+y+", "+z+" )." );
-
-			// send the response to the browser
-			res.send( JSON.stringify( response, null, 4 ) );
-
+			return R.error( res, err );
 		}
+
+		console.log( "Converted xyz( " + parts[ 1 ] + ", " + parts[ 2 ] + ", " + parts[ 3 ] + " )." );
+		return R.ok( res, response );
 
 	});
 
 };
-
