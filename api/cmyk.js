@@ -1,52 +1,32 @@
-
-
-// require all conversion functions
 var cvert = require( "colorvert" );
-
+var R = require( "./_respond" );
 
 // cmyk endpoint handler
-module.exports = function( req, res ){
+module.exports = function( req, res ) {
 
-	// parse the URL for a format request
-	var url_parts = req.url.substring( 1 ).split( "/" );
-		format = url_parts[0],
-		c = url_parts[1],
-		m = url_parts[2],
-		y = url_parts[3],
-		k = url_parts[4];
-	
+	var parts = req.url.substring( 1 ).split( "/" );
+	var cv = R.number( parts[ 1 ] ),
+		mv = R.number( parts[ 2 ] ),
+		yv = R.number( parts[ 3 ] ),
+		kv = R.number( parts[ 4 ] );
 
-	// validate input
-	if ( isNaN( c ) || isNaN( m ) || isNaN( y ) || isNaN( k ) ) {
-
-		// log the error
-		console.log( "Invalid Input: cmyk( "+c+", "+m+", "+y+", "+k+" )" );
-
-		// send the response to the browser
-		res.send( "Invalid input" );
-		return;
-
+	if ( !cv.ok || !mv.ok || !yv.ok || !kv.ok ) {
+		return R.fail( res, "cmyk requires four numeric values c/m/y/k, e.g. /cmyk/0/91/75/0" );
+	}
+	if ( !R.inRange( cv.value, 0, 100 ) || !R.inRange( mv.value, 0, 100 ) ||
+			!R.inRange( yv.value, 0, 100 ) || !R.inRange( kv.value, 0, 100 ) ) {
+		return R.fail( res, "cmyk values must each be between 0 and 100" );
 	}
 
-	// convert to lab using transicc
-	cvert.cmyk_to_all( c, m, y, k, function( err, response ){
+	cvert.cmyk_to_all( parts[ 1 ], parts[ 2 ], parts[ 3 ], parts[ 4 ], function( err, response ) {
 
 		if ( err ) {
-				
-			// send error response
-			res.send( err );
-
-		} else {
-
-			// log the activity
-			console.log( "Successful Conversion: cmyk( "+c+", "+m+", "+y+", "+k+" )" );
-
-			// send the response to the browser
-			res.send( JSON.stringify( response, null, 4 ) );
-
+			return R.error( res, err );
 		}
+
+		console.log( "Converted cmyk( " + parts[ 1 ] + ", " + parts[ 2 ] + ", " + parts[ 3 ] + ", " + parts[ 4 ] + " )." );
+		return R.ok( res, response );
 
 	});
 
 };
-

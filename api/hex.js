@@ -1,47 +1,26 @@
-
-
-// require all conversion functions
 var cvert = require( "colorvert" );
+var R = require( "./_respond" );
 
+// hex endpoint handler
+module.exports = function( req, res ) {
 
-// cmyk endpoint handler
-module.exports = function( req, res ){
+	var parts = req.url.substring( 1 ).split( "/" );
+	var hex = parts[ 1 ];
 
-	// parse the URL for a format request
-	var url_parts = req.url.substring( 1 ).split( "/" );
-		hex = url_parts[1];
-
-
-	// validate input
-	if ( !hex.length ) {
-
-		// log the error
-		console.log( "Invalid Input: hex( "+hex+" )" );
-
-		// send the response to the browser
-		res.send( "Invalid Hex value specified." );
-
+	// validate: 3 or 6 hex digits
+	if ( !hex || !/^[0-9a-fA-F]{3}$|^[0-9a-fA-F]{6}$/.test( hex ) ) {
+		return R.fail( res, "hex must be 3 or 6 hex digits, e.g. /hex/00a0e0" );
 	}
 
-	// convert to rgb using transicc
-	cvert.hex_to_all( hex, function( err, response ){
+	cvert.hex_to_all( hex, function( err, response ) {
 
 		if ( err ) {
-
-			// respond with the error
-			res.send( err );
-
-		} else {
-
-			// log the conversion
-			console.log( "Successful Conversion: hex( #"+hex+" )." );
-
-			// send the response to the browser
-			res.send( JSON.stringify( response, null, 4 ) );
-
+			return R.error( res, err );
 		}
+
+		console.log( "Converted hex( " + hex + " )." );
+		return R.ok( res, response );
 
 	});
 
 };
-
